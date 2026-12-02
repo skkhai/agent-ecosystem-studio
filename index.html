@@ -1,0 +1,2198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent Ecosystem Studio — Multi-Agent Architecture, Simulation &amp; Export IDE</title>
+  <style>
+    /* ==========================================================================
+       1. Design Tokens & Developer IDE Palette
+       ========================================================================== */
+    :root {
+      --bg-canvas: #0b0f19;
+      --bg-panel: #111827;
+      --bg-elevated: #172033;
+      --bg-input: #080c14;
+      --border-subtle: #1e293b;
+      --border-hover: #334155;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      /* Role Color Tokens */
+      --role-orchestrator: #a855f7;
+      --role-orchestrator-soft: rgba(168, 85, 247, 0.14);
+      --role-researcher: #06b6d4;
+      --role-researcher-soft: rgba(6, 182, 212, 0.14);
+      --role-builder: #10b981;
+      --role-builder-soft: rgba(16, 185, 129, 0.14);
+      --role-critic: #f59e0b;
+      --role-critic-soft: rgba(245, 158, 11, 0.15);
+      --role-specialist: #3b82f6;
+      --role-specialist-soft: rgba(59, 130, 246, 0.14);
+
+      /* Accent & Status */
+      --accent-primary: #38bdf8;
+      --accent-claude: #e87a5d;
+      --status-good: #10b981;
+      --status-good-soft: rgba(16, 185, 129, 0.14);
+      --status-warn: #f59e0b;
+      --status-warn-soft: rgba(245, 158, 11, 0.15);
+      --status-danger: #ef4444;
+      --status-danger-soft: rgba(239, 68, 68, 0.15);
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 12px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    }
+
+    /* ==========================================================================
+       2. Base Reset & Scrollbars
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid transparent;
+      background: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #273449;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3b4d6b;
+    }
+
+    /* ==========================================================================
+       3. Top IDE Header Bar & Readiness Popover
+       ========================================================================== */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(11, 15, 25, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0.65rem 1.1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, #06b6d4, #a855f7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #0b0f19;
+      box-shadow: 0 4px 14px rgba(168, 85, 247, 0.25);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 1.02rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .brand-tag {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 0.14rem 0.48rem;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent-primary);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+    }
+
+    .brand-sub {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+
+    .topbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+      position: relative;
+    }
+
+    /* Readiness Score Badge & Popover */
+    .readiness-wrapper {
+      position: relative;
+    }
+
+    .readiness-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.42rem 0.78rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-panel);
+    }
+
+    .readiness-btn:hover {
+      border-color: var(--border-hover);
+      background: var(--bg-elevated);
+    }
+
+    .readiness-btn.score-high {
+      border-color: rgba(16, 185, 129, 0.4);
+      background: var(--status-good-soft);
+      color: #6ee7b7;
+    }
+
+    .readiness-btn.score-mid {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: var(--status-warn-soft);
+      color: #fcd34d;
+    }
+
+    .readiness-btn.score-low {
+      border-color: rgba(239, 68, 68, 0.45);
+      background: var(--status-danger-soft);
+      color: #fca5a5;
+    }
+
+    .readiness-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 8px currentColor;
+    }
+
+    .readiness-popover {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 340px;
+      max-width: 92vw;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-hover);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65);
+      padding: 0.95rem;
+      z-index: 70;
+      display: none;
+    }
+
+    .readiness-popover.open {
+      display: block;
+    }
+
+    .popover-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 0.6rem;
+      margin-bottom: 0.65rem;
+      border-bottom: 1px solid var(--border-subtle);
+      font-weight: 700;
+      font-size: 0.84rem;
+    }
+
+    .audit-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .audit-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.5rem;
+      font-size: 0.77rem;
+      padding: 0.48rem 0.6rem;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .audit-item.pass {
+      border-left: 3px solid var(--status-good);
+      color: #d1fae5;
+    }
+
+    .audit-item.warn {
+      border-left: 3px solid var(--status-warn);
+      color: #fef3c7;
+    }
+
+    .audit-icon {
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .preset-select {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 0.44rem 0.7rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      max-width: 240px;
+    }
+
+    .preset-select:focus {
+      outline: none;
+      border-color: var(--accent-primary);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0.45rem 0.85rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .btn-secondary {
+      background: var(--bg-panel);
+      border-color: var(--border-subtle);
+      color: var(--text-primary);
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-elevated);
+      border-color: var(--border-hover);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #041f15;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.25);
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-xs {
+      padding: 0.28rem 0.58rem;
+      font-size: 0.74rem;
+    }
+
+    .btn-icon {
+      padding: 0.26rem;
+      border-radius: 4px;
+      color: var(--text-secondary);
+    }
+
+    .btn-icon:hover {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+
+    .btn-icon.danger:hover {
+      background: var(--status-danger-soft);
+      color: var(--status-danger);
+    }
+
+    /* ==========================================================================
+       4. Three-Panel IDE Workspace Layout
+       ========================================================================== */
+    .ide-workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 295px minmax(0, 1.35fr) 390px;
+      gap: 0.85rem;
+      padding: 0.85rem;
+      max-width: 1720px;
+      width: 100%;
+      margin: 0 auto;
+      align-items: stretch;
+    }
+
+    @media (max-width: 1240px) {
+      .ide-workspace {
+        grid-template-columns: 270px minmax(0, 1fr);
+      }
+      .panel-right {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: 820px) {
+      .ide-workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 0.75rem 0.95rem;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      background: rgba(255, 255, 255, 0.015);
+    }
+
+    .panel-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    /* ==========================================================================
+       5. Left Panel: Agent Roster
+       ========================================================================== */
+    .roster-scroll {
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      overflow-y: auto;
+      max-height: calc(100vh - 155px);
+    }
+
+    @media (max-width: 1240px) {
+      .roster-scroll {
+        max-height: 520px;
+      }
+    }
+
+    .roster-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 0.68rem 0.75rem;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+      position: relative;
+    }
+
+    .roster-card:hover {
+      border-color: var(--border-hover);
+      background: var(--bg-elevated);
+    }
+
+    .roster-card.selected {
+      border-color: var(--accent-primary);
+      background: rgba(56, 189, 248, 0.07);
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.22);
+    }
+
+    .roster-card.sim-active {
+      border-color: var(--status-good);
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.28);
+    }
+
+    .roster-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      margin-bottom: 0.35rem;
+    }
+
+    .roster-step-num {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .roster-name {
+      font-weight: 700;
+      font-size: 0.86rem;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+
+    .roster-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+      margin-bottom: 0.45rem;
+    }
+
+    .role-badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 0.12rem 0.46rem;
+      border-radius: 4px;
+      letter-spacing: 0.02em;
+    }
+
+    .role-orchestrator { background: var(--role-orchestrator-soft); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.3); }
+    .role-researcher   { background: var(--role-researcher-soft);   color: #67e8f9; border: 1px solid rgba(6, 182, 212, 0.3); }
+    .role-builder      { background: var(--role-builder-soft);      color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.3); }
+    .role-critic       { background: var(--role-critic-soft);       color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.3); }
+    .role-specialist   { background: var(--role-specialist-soft);   color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.3); }
+
+    .meta-pill {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-secondary);
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      padding: 0.1rem 0.4rem;
+      border-radius: 4px;
+    }
+
+    .roster-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid rgba(30, 41, 59, 0.7);
+      padding-top: 0.38rem;
+      margin-top: 0.2rem;
+    }
+
+    .handoff-mini {
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 145px;
+    }
+
+    .roster-btns {
+      display: flex;
+      align-items: center;
+      gap: 0.15rem;
+    }
+
+    /* ==========================================================================
+       6. Center Panel: Visual Topology Canvas + Live Simulation Console
+       ========================================================================== */
+    .center-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .topology-canvas {
+      position: relative;
+      min-height: 295px;
+      padding: 1.25rem;
+      background-color: #090d16;
+      background-image: radial-gradient(#233047 1px, transparent 1px);
+      background-size: 18px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      overflow-x: auto;
+    }
+
+    .pipeline-track {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.65rem;
+      position: relative;
+      z-index: 2;
+    }
+
+    .topo-endpoint {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: 999px;
+      background: var(--bg-panel);
+      border: 1px dashed var(--border-hover);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .topo-node {
+      width: 188px;
+      background: var(--bg-panel);
+      border: 1.5px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 0.75rem;
+      cursor: pointer;
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.2s ease;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .topo-node:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-hover);
+    }
+
+    .topo-node.selected {
+      border-color: var(--accent-primary);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22), 0 10px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .topo-node.sim-running {
+      border-color: var(--status-good);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25), 0 0 24px rgba(16, 185, 129, 0.35);
+      transform: translateY(-3px) scale(1.02);
+    }
+
+    .topo-node-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.35rem;
+      margin-bottom: 0.35rem;
+    }
+
+    .topo-node-title {
+      font-weight: 700;
+      font-size: 0.83rem;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topo-node-model {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.45rem;
+    }
+
+    .topo-tools-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+      min-height: 20px;
+    }
+
+    .tool-chip {
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      padding: 0.08rem 0.36rem;
+      border-radius: 3px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      color: #94a3b8;
+    }
+
+    /* Animated Connector Arrow */
+    .topo-connector {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 24px;
+      position: relative;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .topo-connector.active {
+      color: var(--status-good);
+    }
+
+    .data-packet {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--status-good);
+      box-shadow: 0 0 10px var(--status-good);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .topo-connector.active .data-packet {
+      animation: packetFlow 0.75s ease-in-out infinite;
+    }
+
+    @keyframes packetFlow {
+      0%   { left: 2px; opacity: 0; transform: scale(0.7); }
+      25%  { opacity: 1; transform: scale(1.1); }
+      80%  { opacity: 1; }
+      100% { left: 24px; opacity: 0; transform: scale(0.7); }
+    }
+
+    .topo-legend {
+      margin-top: 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    /* Simulation Console */
+    .sim-body {
+      padding: 0.85rem 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+      flex: 1;
+    }
+
+    .mission-bar {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    @media (max-width: 540px) {
+      .mission-bar {
+        flex-direction: column;
+      }
+    }
+
+    .mission-input {
+      flex: 1;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 0.48rem 0.72rem;
+      font-size: 0.81rem;
+      color: var(--text-primary);
+    }
+
+    .mission-input:focus {
+      outline: none;
+      border-color: var(--accent-primary);
+    }
+
+    .sim-console {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 0.85rem;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      line-height: 1.55;
+      min-height: 230px;
+      max-height: 330px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .trace-entry {
+      border-left: 2px solid var(--border-hover);
+      padding-left: 0.7rem;
+      animation: fadeSlideIn 0.22s ease;
+    }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .trace-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+      font-weight: 700;
+      margin-bottom: 0.2rem;
+    }
+
+    .trace-tool-call {
+      color: #67e8f9;
+      background: rgba(6, 182, 212, 0.1);
+      padding: 0.15rem 0.45rem;
+      border-radius: 4px;
+      display: inline-block;
+      margin: 0.2rem 0;
+      font-size: 0.73rem;
+    }
+
+    .trace-handoff {
+      background: rgba(168, 85, 247, 0.08);
+      border: 1px solid rgba(168, 85, 247, 0.24);
+      border-radius: 4px;
+      padding: 0.4rem 0.55rem;
+      color: #e9d5ff;
+      margin-top: 0.25rem;
+      white-space: pre-wrap;
+      font-size: 0.72rem;
+    }
+
+    /* ==========================================================================
+       7. Right Panel: Tabbed Agent Inspector & Multi-Format Export Studio
+       ========================================================================== */
+    .tabs-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-input);
+    }
+
+    .tab-btn {
+      padding: 0.62rem 0.35rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      border-bottom: 2px solid transparent;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .tab-btn.active {
+      color: var(--accent-primary);
+      border-bottom-color: var(--accent-primary);
+      background: var(--bg-panel);
+    }
+
+    .tab-pane {
+      display: none;
+      padding: 0.95rem;
+      flex-direction: column;
+      gap: 0.85rem;
+      overflow-y: auto;
+      max-height: calc(100vh - 165px);
+    }
+
+    .tab-pane.active {
+      display: flex;
+    }
+
+    @media (max-width: 1240px) {
+      .tab-pane {
+        max-height: none;
+      }
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .field-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+    }
+
+    .ctrl-input, .ctrl-select, .ctrl-textarea {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 0.48rem 0.65rem;
+      font-size: 0.81rem;
+      color: var(--text-primary);
+    }
+
+    .ctrl-input:focus, .ctrl-select:focus, .ctrl-textarea:focus {
+      outline: none;
+      border-color: var(--accent-primary);
+    }
+
+    .ctrl-textarea {
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+      line-height: 1.5;
+      min-height: 115px;
+      resize: vertical;
+    }
+
+    .tools-checklist {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.45rem;
+    }
+
+    .tool-option {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.42rem 0.58rem;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+    }
+
+    .tool-option:hover {
+      border-color: var(--border-hover);
+    }
+
+    .tool-option input[type="checkbox"] {
+      accent-color: var(--accent-primary);
+    }
+
+    .export-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .export-filename {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--accent-primary);
+      font-weight: 600;
+    }
+
+    .export-actions {
+      display: flex;
+      gap: 0.4rem;
+    }
+
+    .export-textarea {
+      width: 100%;
+      min-height: 410px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 0.85rem;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      line-height: 1.52;
+      color: #e2e8f0;
+      resize: vertical;
+    }
+
+    .export-textarea:focus {
+      outline: none;
+      border-color: var(--accent-primary);
+    }
+
+    /* ==========================================================================
+       8. Subtle Ecosystem Suite Footer & Toast
+       ========================================================================== */
+    .suite-footer {
+      border-top: 1px solid var(--border-subtle);
+      background: var(--bg-panel);
+      padding: 0.65rem 1.25rem;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+    }
+
+    .suite-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .suite-chip {
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      padding: 0.14rem 0.48rem;
+      border-radius: 4px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      z-index: 90;
+      background: var(--bg-elevated);
+      border: 1px solid var(--status-good);
+      color: var(--text-primary);
+      padding: 0.65rem 1rem;
+      border-radius: var(--radius-md);
+      font-size: 0.81rem;
+      font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top IDE Header Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="5" r="3"></circle>
+          <circle cx="5" cy="19" r="3"></circle>
+          <circle cx="19" cy="19" r="3"></circle>
+          <line x1="10.5" y1="7.5" x2="6.5" y2="16.5"></line>
+          <line x1="13.5" y1="7.5" x2="17.5" y2="16.5"></line>
+          <line x1="8" y1="19" x2="16" y2="19"></line>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">
+          Agent Ecosystem Studio
+          <span class="brand-tag">Multi-Agent IDE</span>
+        </div>
+        <div class="brand-sub">Design, simulate, audit &amp; export multi-agent AI workflows (AGENTS.md • XML Prompt • .mcp.json)</div>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <!-- Ecosystem Readiness Score + Guardrail Scanner Popover -->
+      <div class="readiness-wrapper">
+        <button type="button" class="readiness-btn score-high" id="readinessBtn" aria-expanded="false" aria-controls="readinessPopover">
+          <span class="readiness-dot"></span>
+          <span id="readinessLabel">Readiness: 100%</span>
+          <span style="font-size: 0.7rem; opacity: 0.8;">▾</span>
+        </button>
+
+        <div class="readiness-popover" id="readinessPopover" role="dialog" aria-label="Ecosystem Guardrail Audit">
+          <div class="popover-header">
+            <span>Architecture Guardrail Audit</span>
+            <span id="popoverScoreText" style="color: var(--status-good);">100 / 100</span>
+          </div>
+          <div class="audit-list" id="auditList"></div>
+        </div>
+      </div>
+
+      <!-- Preset Ecosystem Selector -->
+      <select class="preset-select" id="presetSelect" aria-label="Choose Ecosystem Preset">
+        <option value="fullstack">Preset: Full-Stack Feature Squad</option>
+        <option value="research">Preset: Deep Research &amp; Fact-Check</option>
+        <option value="roblox">Preset: Roblox Studio Dev Team</option>
+        <option value="oss">Preset: Open-Source Repo Maintainer</option>
+      </select>
+
+      <!-- Simulate Ecosystem Button -->
+      <button type="button" class="btn btn-primary" id="headerSimBtn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+          <polygon points="5 3 19 12 5 21 5 3"></polygon>
+        </svg>
+        <span id="headerSimText">Simulate Ecosystem</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main 3-Panel IDE Workspace -->
+  <main class="ide-workspace">
+    <!-- ========================================================================
+         LEFT PANEL: Agent Roster & Ordering
+         ======================================================================== -->
+    <section class="panel" aria-labelledby="rosterHeading">
+      <div class="panel-header">
+        <h2 class="panel-title" id="rosterHeading">
+          <span>Agent Roster (<span id="agentCountBadge">0</span>)</span>
+        </h2>
+        <button type="button" class="btn btn-secondary btn-xs" id="addAgentBtn">+ Add Agent</button>
+      </div>
+      <div class="roster-scroll" id="rosterList"></div>
+    </section>
+
+    <!-- ========================================================================
+         CENTER PANEL: Visual Topology Graph & Live Simulation Console
+         ======================================================================== -->
+    <div class="center-stack">
+      <!-- Top Half: Interactive Node-and-Arrow Topology -->
+      <section class="panel" aria-labelledby="topoHeading">
+        <div class="panel-header">
+          <h2 class="panel-title" id="topoHeading">Visual Agent Topology &amp; Handoff Flow</h2>
+          <span style="font-size: 0.73rem; color: var(--text-secondary);">Click any node to inspect</span>
+        </div>
+        <div class="topology-canvas">
+          <div class="pipeline-track" id="pipelineTrack"></div>
+          <div class="topo-legend">
+            <span class="legend-item"><span class="legend-dot" style="background: var(--role-orchestrator);"></span>Orchestrator</span>
+            <span class="legend-item"><span class="legend-dot" style="background: var(--role-researcher);"></span>Researcher</span>
+            <span class="legend-item"><span class="legend-dot" style="background: var(--role-builder);"></span>Builder / Coder</span>
+            <span class="legend-item"><span class="legend-dot" style="background: var(--role-critic);"></span>Critic / Verifier</span>
+            <span class="legend-item"><span class="legend-dot" style="background: var(--role-specialist);"></span>Tool Specialist</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bottom Half: Live Simulation Console -->
+      <section class="panel" style="flex: 1;" aria-labelledby="simHeading">
+        <div class="panel-header">
+          <h2 class="panel-title" id="simHeading">Live Multi-Agent Simulation Console</h2>
+          <button type="button" class="btn btn-secondary btn-xs" id="clearConsoleBtn">Clear Trace</button>
+        </div>
+        <div class="sim-body">
+          <div class="mission-bar">
+            <input
+              type="text"
+              class="mission-input"
+              id="missionInput"
+              placeholder="Enter a mission prompt to test your agent pipeline..."
+            />
+            <button type="button" class="btn btn-primary btn-xs" id="runSimBtn">▶ Run Simulation</button>
+          </div>
+          <div class="sim-console" id="simConsole" aria-live="polite"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ========================================================================
+         RIGHT PANEL: Tabbed Agent Inspector & Multi-Format Export Studio
+         ======================================================================== -->
+    <aside class="panel panel-right" aria-label="Agent Inspector and Export Studio">
+      <div class="tabs-bar" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="editor" role="tab" aria-selected="true">Agent Editor</button>
+        <button type="button" class="tab-btn" data-tab="agentsmd" role="tab" aria-selected="false">AGENTS.md</button>
+        <button type="button" class="tab-btn" data-tab="xmlprompt" role="tab" aria-selected="false">Master Prompt</button>
+        <button type="button" class="tab-btn" data-tab="mcpjson" role="tab" aria-selected="false">.mcp.json</button>
+      </div>
+
+      <!-- Tab 1: Agent Editor -->
+      <div class="tab-pane active" id="tab-editor" role="tabpanel">
+        <div id="editorFormContainer"></div>
+      </div>
+
+      <!-- Tab 2: AGENTS.md Export -->
+      <div class="tab-pane" id="tab-agentsmd" role="tabpanel">
+        <div class="export-toolbar">
+          <span class="export-filename">AGENTS.md (Repository Standard)</span>
+          <div class="export-actions">
+            <button type="button" class="btn btn-secondary btn-xs" data-copy-target="agentsMdOutput" data-copy-msg="Copied AGENTS.md to clipboard!">Copy</button>
+            <button type="button" class="btn btn-primary btn-xs" id="dlAgentsMdBtn">Download</button>
+          </div>
+        </div>
+        <textarea class="export-textarea" id="agentsMdOutput" readonly aria-label="Generated AGENTS.md"></textarea>
+      </div>
+
+      <!-- Tab 3: XML Master Prompt Export -->
+      <div class="tab-pane" id="tab-xmlprompt" role="tabpanel">
+        <div class="export-toolbar">
+          <span class="export-filename">orchestrator-system-prompt.xml</span>
+          <div class="export-actions">
+            <button type="button" class="btn btn-primary btn-xs" data-copy-target="xmlPromptOutput" data-copy-msg="Copied XML Master Prompt for Claude!">Copy XML Prompt</button>
+          </div>
+        </div>
+        <textarea class="export-textarea" id="xmlPromptOutput" readonly aria-label="Generated XML Master Prompt"></textarea>
+      </div>
+
+      <!-- Tab 4: .mcp.json Export -->
+      <div class="tab-pane" id="tab-mcpjson" role="tabpanel">
+        <div class="export-toolbar">
+          <span class="export-filename">.mcp.json (Enabled Ecosystem Servers)</span>
+          <div class="export-actions">
+            <button type="button" class="btn btn-secondary btn-xs" data-copy-target="mcpJsonOutput" data-copy-msg="Copied .mcp.json configuration!">Copy</button>
+            <button type="button" class="btn btn-primary btn-xs" id="dlMcpJsonBtn">Download</button>
+          </div>
+        </div>
+        <textarea class="export-textarea" id="mcpJsonOutput" readonly aria-label="Generated .mcp.json"></textarea>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Subtle Ecosystem Suite Footer -->
+  <footer class="suite-footer">
+    <div>
+      <strong>Agent Ecosystem Studio</strong> — Zero-dependency multi-agent architecture &amp; handoff designer
+    </div>
+    <div class="suite-links">
+      <span>Compatible with Open-Source AI Utilities:</span>
+      <span class="suite-chip">claude-xml-prep</span>
+      <span class="suite-chip">claude-skill-studio</span>
+      <span class="suite-chip">mcp-config-builder</span>
+      <span class="suite-chip">roblox-claude-architect</span>
+    </div>
+  </footer>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ========================================================================
+         1. Constants, Role Metadata, MCP Servers & Built-in Presets
+         ======================================================================== */
+      const ROLE_META = {
+        orchestrator: { label: "Orchestrator", badgeClass: "role-orchestrator", color: "#a855f7" },
+        researcher:   { label: "Researcher",   badgeClass: "role-researcher",   color: "#06b6d4" },
+        builder:      { label: "Builder / Coder", badgeClass: "role-builder",   color: "#10b981" },
+        critic:       { label: "Critic / Verifier", badgeClass: "role-critic",  color: "#f59e0b" },
+        specialist:   { label: "Tool Specialist", badgeClass: "role-specialist", color: "#3b82f6" }
+      };
+
+      const MODEL_TIERS = [
+        { id: "opus",   label: "Opus / Deep Reasoning",     short: "Opus • Deep" },
+        { id: "sonnet", label: "Sonnet / Balanced Execution", short: "Sonnet • Balanced" },
+        { id: "haiku",  label: "Haiku / Fast Triage",       short: "Haiku • Fast" }
+      ];
+
+      const AVAILABLE_MCP_TOOLS = [
+        { id: "filesystem", label: "filesystem", config: { command: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem", "./"] } },
+        { id: "github",     label: "github",     config: { command: "npx", args: ["-y", "@modelcontextprotocol/server-github"], env: { GITHUB_PERSONAL_ACCESS_TOKEN: "ghp_your_token_here" } } },
+        { id: "web-search", label: "web-search", config: { command: "npx", args: ["-y", "@modelcontextprotocol/server-brave-search"], env: { BRAVE_API_KEY: "BSA_your_api_key_here" } } },
+        { id: "fetch",      label: "fetch",      config: { command: "uvx", args: ["mcp-server-fetch"] } },
+        { id: "sqlite",     label: "sqlite",     config: { command: "uvx", args: ["mcp-server-sqlite", "--db-path", "./data.db"] } },
+        { id: "terminal",   label: "terminal",   config: { command: "npx", args: ["-y", "@modelcontextprotocol/server-everything"] } }
+      ];
+
+      const ECOSYSTEM_PRESETS = {
+        fullstack: {
+          name: "Full-Stack Feature Squad",
+          mission: "Build a real-time collaborative markdown notes feature with SQLite persistence and strict input sanitization.",
+          agents: [
+            {
+              id: "agent-1",
+              name: "Lead Orchestrator",
+              role: "orchestrator",
+              model: "opus",
+              instructions: "Decompose the user's feature request into architecture specs, implementation tasks, and security acceptance criteria. Route sequentially and enforce <handoff> XML contracts.",
+              tools: ["github"],
+              handoffTo: "agent-2"
+            },
+            {
+              id: "agent-2",
+              name: "System Architect",
+              role: "researcher",
+              model: "opus",
+              instructions: "Inspect existing repository files and database schema. Produce a clear data-flow diagram, API contract, and edge-case checklist before any code is written.",
+              tools: ["filesystem", "sqlite", "fetch"],
+              handoffTo: "agent-3"
+            },
+            {
+              id: "agent-3",
+              name: "Feature Engineer",
+              role: "builder",
+              model: "sonnet",
+              instructions: "Implement clean, modular, zero-placeholder code matching the System Architect's contract. Run local tests via terminal and verify zero regressions.",
+              tools: ["filesystem", "terminal"],
+              handoffTo: "agent-4"
+            },
+            {
+              id: "agent-4",
+              name: "Security & QA Critic",
+              role: "critic",
+              model: "opus",
+              instructions: "Audit all generated code for injection risks, missing error handling, and unfulfilled acceptance criteria. Reject back to Feature Engineer if any defect is found.",
+              tools: ["filesystem"],
+              handoffTo: "FINAL_OUTPUT"
+            }
+          ]
+        },
+        research: {
+          name: "Deep Research & Fact-Check Engine",
+          mission: "Compare current open-source local LLM inference engines on latency, quantization support, and licensing.",
+          agents: [
+            {
+              id: "agent-1",
+              name: "Query Planner",
+              role: "orchestrator",
+              model: "sonnet",
+              instructions: "Break down complex research questions into 3-5 targeted sub-queries, define source reliability standards, and dispatch to Web Researcher.",
+              tools: [],
+              handoffTo: "agent-2"
+            },
+            {
+              id: "agent-2",
+              name: "Web Researcher",
+              role: "researcher",
+              model: "sonnet",
+              instructions: "Gather primary documentation, benchmark tables, and release notes using web-search and fetch. Record exact URLs and publication dates for every claim.",
+              tools: ["web-search", "fetch"],
+              handoffTo: "agent-3"
+            },
+            {
+              id: "agent-3",
+              name: "Skeptic & Citation Verifier",
+              role: "critic",
+              model: "opus",
+              instructions: "Cross-check every statistic and claim against fetched sources. Flag outdated benchmarks, unsupported leaps, or missing citations before synthesis.",
+              tools: ["fetch"],
+              handoffTo: "agent-4"
+            },
+            {
+              id: "agent-4",
+              name: "Executive Synthesizer",
+              role: "specialist",
+              model: "opus",
+              instructions: "Compile verified findings into a crisp executive comparison matrix with clear recommendations and source footnotes.",
+              tools: ["filesystem"],
+              handoffTo: "FINAL_OUTPUT"
+            }
+          ]
+        },
+        roblox: {
+          name: "Roblox Studio Dev Team",
+          mission: "Create a responsive Pet Egg Hatching UI and server-validated hatching RemoteEvent system in strict Luau.",
+          agents: [
+            {
+              id: "agent-1",
+              name: "Game Producer",
+              role: "orchestrator",
+              model: "sonnet",
+              instructions: "Scope gameplay loops, UI screens, and client/server RemoteEvent boundaries. Ensure mobile responsiveness and exploit safety are prioritized.",
+              tools: [],
+              handoffTo: "agent-2"
+            },
+            {
+              id: "agent-2",
+              name: "UI/UX Tween Designer",
+              role: "specialist",
+              model: "sonnet",
+              instructions: "Design ScreenGui hierarchies using Scale UDim2, UIAspectRatioConstraint, UICorner, UIStroke, and smooth TweenService hover/modal animations.",
+              tools: ["filesystem"],
+              handoffTo: "agent-3"
+            },
+            {
+              id: "agent-3",
+              name: "Modern Luau Scripter",
+              role: "builder",
+              model: "sonnet",
+              instructions: "Write 100% complete `--!strict` Luau scripts using `task.wait()` and `task.spawn()`, plus a 1-click Roblox Studio Command Bar UI builder script.",
+              tools: ["filesystem", "terminal"],
+              handoffTo: "agent-4"
+            },
+            {
+              id: "agent-4",
+              name: "Anti-Exploit Auditor",
+              role: "critic",
+              model: "opus",
+              instructions: "Audit all RemoteEvents for client-trust vulnerabilities, missing typeof() checks, debounce bypasses, and deprecated Roblox APIs.",
+              tools: ["filesystem"],
+              handoffTo: "FINAL_OUTPUT"
+            }
+          ]
+        },
+        oss: {
+          name: "Open-Source Repo Maintainer",
+          mission: "Triage incoming GitHub issue #42 regarding Windows backslash path parsing, write a regression test, and update docs.",
+          agents: [
+            {
+              id: "agent-1",
+              name: "Issue Triage Bot",
+              role: "orchestrator",
+              model: "haiku",
+              instructions: "Classify incoming GitHub issues by severity, reproduction clarity, and affected module. Route valid bug reports to Bug Reproducer.",
+              tools: ["github"],
+              handoffTo: "agent-2"
+            },
+            {
+              id: "agent-2",
+              name: "Bug Reproducer",
+              role: "researcher",
+              model: "sonnet",
+              instructions: "Inspect codebase files, isolate the exact root cause, and construct a minimal failing test case confirming the bug.",
+              tools: ["filesystem", "github"],
+              handoffTo: "agent-3"
+            },
+            {
+              id: "agent-3",
+              name: "Patch Engineer",
+              role: "builder",
+              model: "sonnet",
+              instructions: "Apply the minimal, backwards-compatible fix and verify all unit and integration tests pass cleanly in terminal.",
+              tools: ["filesystem", "terminal"],
+              handoffTo: "agent-4"
+            },
+            {
+              id: "agent-4",
+              name: "Docs & Release Writer",
+              role: "critic",
+              model: "sonnet",
+              instructions: "Verify patch quality, update README/CHANGELOG documentation if behavior changed, and draft a clear pull request summary.",
+              tools: ["filesystem", "github"],
+              handoffTo: "FINAL_OUTPUT"
+            }
+          ]
+        }
+      };
+
+      /* ========================================================================
+         2. Application State
+         ======================================================================== */
+      let state = {
+        presetKey: "fullstack",
+        agents: [],
+        selectedAgentId: null,
+        activeTab: "editor",
+        mission: "",
+        isSimulating: false,
+        simActiveAgentId: null,
+        simActiveConnectorIdx: null
+      };
+
+      let uidCounter = 100;
+
+      function loadPreset(key) {
+        const preset = ECOSYSTEM_PRESETS[key] || ECOSYSTEM_PRESETS.fullstack;
+        state.presetKey = key;
+        state.agents = JSON.parse(JSON.stringify(preset.agents));
+        state.selectedAgentId = state.agents[0] ? state.agents[0].id : null;
+        state.mission = preset.mission;
+        missionInput.value = state.mission;
+        renderAll();
+        renderIdleConsole();
+      }
+
+      /* ========================================================================
+         3. DOM References
+         ======================================================================== */
+      const readinessBtn = document.getElementById("readinessBtn");
+      const readinessLabel = document.getElementById("readinessLabel");
+      const readinessPopover = document.getElementById("readinessPopover");
+      const popoverScoreText = document.getElementById("popoverScoreText");
+      const auditList = document.getElementById("auditList");
+      const presetSelect = document.getElementById("presetSelect");
+      const headerSimBtn = document.getElementById("headerSimBtn");
+      const headerSimText = document.getElementById("headerSimText");
+      const addAgentBtn = document.getElementById("addAgentBtn");
+      const agentCountBadge = document.getElementById("agentCountBadge");
+      const rosterList = document.getElementById("rosterList");
+      const pipelineTrack = document.getElementById("pipelineTrack");
+      const missionInput = document.getElementById("missionInput");
+      const runSimBtn = document.getElementById("runSimBtn");
+      const clearConsoleBtn = document.getElementById("clearConsoleBtn");
+      const simConsole = document.getElementById("simConsole");
+      const editorFormContainer = document.getElementById("editorFormContainer");
+      const agentsMdOutput = document.getElementById("agentsMdOutput");
+      const xmlPromptOutput = document.getElementById("xmlPromptOutput");
+      const mcpJsonOutput = document.getElementById("mcpJsonOutput");
+      const toastEl = document.getElementById("toast");
+
+      /* ========================================================================
+         4. Ecosystem Guardrail & Readiness Auditor
+         ======================================================================== */
+      function evaluateEcosystemReadiness() {
+        const checks = [];
+        let score = 0;
+
+        // Check 1: Entry Orchestrator exists (25 pts)
+        const hasOrchestrator = state.agents.some((a) => a.role === "orchestrator");
+        if (hasOrchestrator) {
+          score += 25;
+          checks.push({ pass: true, text: "Entry Orchestrator agent configured to decompose & route tasks." });
+        } else {
+          checks.push({ pass: false, text: "Missing an Orchestrator role — add one to coordinate task delegation." });
+        }
+
+        // Check 2: Critic / Verifier included (25 pts)
+        const hasCritic = state.agents.some((a) => a.role === "critic");
+        if (hasCritic) {
+          score += 25;
+          checks.push({ pass: true, text: "Critic / Verifier agent active to prevent hallucination & bug loops." });
+        } else {
+          checks.push({ pass: false, text: "No Critic / Verifier agent — outputs lack an independent quality gate." });
+        }
+
+        // Check 3: Least-privilege tool check (terminal restricted to builders) (25 pts)
+        const unauthorizedTerminal = state.agents.filter(
+          (a) => a.tools.includes("terminal") && a.role !== "builder"
+        );
+        if (unauthorizedTerminal.length === 0) {
+          score += 25;
+          checks.push({ pass: true, text: "Least-privilege tools: 'terminal' is restricted strictly to Builder agents." });
+        } else {
+          const names = unauthorizedTerminal.map((a) => a.name).join(", ");
+          checks.push({ pass: false, text: `Security warning: Non-builder agent (${names}) has 'terminal' shell access.` });
+        }
+
+        // Check 4: Every agent has clear instructions & valid handoff (25 pts)
+        const validIds = new Set(state.agents.map((a) => a.id));
+        const incompleteAgents = state.agents.filter(
+          (a) =>
+            !a.instructions ||
+            a.instructions.trim().length < 20 ||
+            (!validIds.has(a.handoffTo) && a.handoffTo !== "FINAL_OUTPUT")
+        );
+        if (state.agents.length > 0 && incompleteAgents.length === 0) {
+          score += 25;
+          checks.push({ pass: true, text: "All agents have detailed instructions and valid <handoff> targets." });
+        } else {
+          checks.push({ pass: false, text: "One or more agents lack detailed instructions or a valid handoff target." });
+        }
+
+        return { score, checks };
+      }
+
+      function renderReadiness() {
+        const { score, checks } = evaluateEcosystemReadiness();
+        readinessLabel.textContent = `Readiness: ${score}%`;
+        popoverScoreText.textContent = `${score} / 100`;
+
+        readinessBtn.classList.remove("score-high", "score-mid", "score-low");
+        if (score >= 85) {
+          readinessBtn.classList.add("score-high");
+          popoverScoreText.style.color = "var(--status-good)";
+        } else if (score >= 55) {
+          readinessBtn.classList.add("score-mid");
+          popoverScoreText.style.color = "var(--status-warn)";
+        } else {
+          readinessBtn.classList.add("score-low");
+          popoverScoreText.style.color = "var(--status-danger)";
+        }
+
+        auditList.innerHTML = checks
+          .map(
+            (c) => `
+            <div class="audit-item ${c.pass ? "pass" : "warn"}">
+              <span class="audit-icon">${c.pass ? "✓" : "⚠"}</span>
+              <span>${escapeHtml(c.text)}</span>
+            </div>
+          `
+          )
+          .join("");
+      }
+
+      /* ========================================================================
+         5. Render Left Panel: Agent Roster
+         ======================================================================== */
+      function renderRoster() {
+        agentCountBadge.textContent = String(state.agents.length);
+
+        rosterList.innerHTML = state.agents
+          .map((agent, idx) => {
+            const roleInfo = ROLE_META[agent.role] || ROLE_META.specialist;
+            const modelInfo = MODEL_TIERS.find((m) => m.id === agent.model) || MODEL_TIERS[1];
+            const isSelected = agent.id === state.selectedAgentId;
+            const isSimActive = agent.id === state.simActiveAgentId;
+            const targetAgent = state.agents.find((a) => a.id === agent.handoffTo);
+            const handoffLabel =
+              agent.handoffTo === "FINAL_OUTPUT"
+                ? "→ Final Output"
+                : targetAgent
+                ? `→ ${targetAgent.name}`
+                : "→ Unassigned";
+
+            return `
+              <article class="roster-card ${isSelected ? "selected" : ""} ${isSimActive ? "sim-active" : ""}" data-select-agent="${agent.id}">
+                <div class="roster-top">
+                  <span class="roster-step-num">#${idx + 1}</span>
+                  <div class="roster-name" title="${escapeHtml(agent.name)}">${escapeHtml(agent.name)}</div>
+                </div>
+                <div class="roster-badges">
+                  <span class="role-badge ${roleInfo.badgeClass}">${roleInfo.label}</span>
+                  <span class="meta-pill">${modelInfo.short}</span>
+                  <span class="meta-pill">${agent.tools.length} tool${agent.tools.length === 1 ? "" : "s"}</span>
+                </div>
+                <div class="roster-actions">
+                  <span class="handoff-mini" title="${escapeHtml(handoffLabel)}">${escapeHtml(handoffLabel)}</span>
+                  <div class="roster-btns">
+                    <button type="button" class="btn-icon" data-action="move-up" data-id="${agent.id}" title="Move Up" ${idx === 0 ? "disabled" : ""}>↑</button>
+                    <button type="button" class="btn-icon" data-action="move-down" data-id="${agent.id}" title="Move Down" ${idx === state.agents.length - 1 ? "disabled" : ""}>↓</button>
+                    <button type="button" class="btn-icon" data-action="duplicate" data-id="${agent.id}" title="Duplicate Agent">⧉</button>
+                    <button type="button" class="btn-icon danger" data-action="delete" data-id="${agent.id}" title="Delete Agent" ${state.agents.length <= 1 ? "disabled" : ""}>✕</button>
+                  </div>
+                </div>
+              </article>
+            `;
+          })
+          .join("");
+      }
+
+      /* ========================================================================
+         6. Render Center Panel: Visual Node-and-Arrow Topology
+         ======================================================================== */
+      function renderTopology() {
+        if (state.agents.length === 0) {
+          pipelineTrack.innerHTML = `<div style="color: var(--text-secondary);">No agents in ecosystem. Click <strong>+ Add Agent</strong> to start.</div>`;
+          return;
+        }
+
+        let html = `
+          <div class="topo-endpoint">
+            <span>USER MISSION</span>
+          </div>
+          <div class="topo-connector ${state.simActiveConnectorIdx === -1 ? "active" : ""}">
+            <span>→</span>
+            <span class="data-packet"></span>
+          </div>
+        `;
+
+        state.agents.forEach((agent, idx) => {
+          const roleInfo = ROLE_META[agent.role] || ROLE_META.specialist;
+          const modelInfo = MODEL_TIERS.find((m) => m.id === agent.model) || MODEL_TIERS[1];
+          const isSelected = agent.id === state.selectedAgentId;
+          const isRunning = agent.id === state.simActiveAgentId;
+
+          const toolsHtml =
+            agent.tools.length > 0
+              ? agent.tools.map((t) => `<span class="tool-chip">${escapeHtml(t)}</span>`).join("")
+              : `<span style="font-size: 0.66rem; color: var(--text-muted); font-family: var(--font-mono);">pure reasoning</span>`;
+
+          html += `
+            <div class="topo-node ${isSelected ? "selected" : ""} ${isRunning ? "sim-running" : ""}" data-select-agent="${agent.id}">
+              <div class="topo-node-header">
+                <span class="role-badge ${roleInfo.badgeClass}">${roleInfo.label}</span>
+                <span style="font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-muted);">#${idx + 1}</span>
+              </div>
+              <div class="topo-node-title" title="${escapeHtml(agent.name)}">${escapeHtml(agent.name)}</div>
+              <div class="topo-node-model">${modelInfo.label}</div>
+              <div class="topo-tools-row">${toolsHtml}</div>
+            </div>
+            <div class="topo-connector ${state.simActiveConnectorIdx === idx ? "active" : ""}">
+              <span>→</span>
+              <span class="data-packet"></span>
+            </div>
+          `;
+        });
+
+        html += `
+          <div class="topo-endpoint" style="border-style: solid; border-color: rgba(16, 185, 129, 0.4); color: #6ee7b7;">
+            <span>VERIFIED OUTPUT</span>
+          </div>
+        `;
+
+        pipelineTrack.innerHTML = html;
+      }
+
+      /* ========================================================================
+         7. Render Right Panel: Agent Editor & Multi-Format Exports
+         ======================================================================== */
+      function renderEditor() {
+        const agent = state.agents.find((a) => a.id === state.selectedAgentId) || state.agents[0];
+        if (!agent) {
+          editorFormContainer.innerHTML = `<div style="color: var(--text-secondary);">Select an agent to edit its configuration.</div>`;
+          return;
+        }
+
+        const otherAgents = state.agents.filter((a) => a.id !== agent.id);
+
+        editorFormContainer.innerHTML = `
+          <div style="display: flex; flex-direction: column; gap: 0.85rem;">
+            <div class="field-group">
+              <label class="field-label" for="edName">Agent Name</label>
+              <input type="text" class="ctrl-input" id="edName" value="${escapeHtml(agent.name)}" />
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem;">
+              <div class="field-group">
+                <label class="field-label" for="edRole">Role Type</label>
+                <select class="ctrl-select" id="edRole">
+                  ${Object.entries(ROLE_META)
+                    .map(([key, meta]) => `<option value="${key}" ${agent.role === key ? "selected" : ""}>${meta.label}</option>`)
+                    .join("")}
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="edModel">Model Tier</label>
+                <select class="ctrl-select" id="edModel">
+                  ${MODEL_TIERS.map((m) => `<option value="${m.id}" ${agent.model === m.id ? "selected" : ""}>${m.label}</option>`).join("")}
+                </select>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="edHandoff">Handoff Target (Next Step)</label>
+              <select class="ctrl-select" id="edHandoff">
+                ${otherAgents
+                  .map((target) => `<option value="${target.id}" ${agent.handoffTo === target.id ? "selected" : ""}>→ ${escapeHtml(target.name)}</option>`)
+                  .join("")}
+                <option value="FINAL_OUTPUT" ${agent.handoffTo === "FINAL_OUTPUT" ? "selected" : ""}>✓ Final Verified Output</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label">Allowed MCP Tools (Least-Privilege)</label>
+              <div class="tools-checklist">
+                ${AVAILABLE_MCP_TOOLS.map((tool) => {
+                  const checked = agent.tools.includes(tool.id) ? "checked" : "";
+                  return `
+                    <label class="tool-option">
+                      <input type="checkbox" data-tool-toggle="${tool.id}" ${checked} />
+                      <span>${escapeHtml(tool.label)}</span>
+                    </label>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="edInstructions">System Instructions &amp; Acceptance Criteria</label>
+              <textarea class="ctrl-textarea" id="edInstructions">${escapeHtml(agent.instructions)}</textarea>
+            </div>
+          </div>
+        `;
+
+        // Bind live inputs inside Agent Editor
+        document.getElementById("edName").addEventListener("input", (e) => {
+          agent.name = e.target.value;
+          renderRoster();
+          renderTopology();
+          renderExports();
+        });
+
+        document.getElementById("edRole").addEventListener("change", (e) => {
+          agent.role = e.target.value;
+          renderAll();
+        });
+
+        document.getElementById("edModel").addEventListener("change", (e) => {
+          agent.model = e.target.value;
+          renderRoster();
+          renderTopology();
+          renderExports();
+        });
+
+        document.getElementById("edHandoff").addEventListener("change", (e) => {
+          agent.handoffTo = e.target.value;
+          renderRoster();
+          renderReadiness();
+          renderExports();
+        });
+
+        document.getElementById("edInstructions").addEventListener("input", (e) => {
+          agent.instructions = e.target.value;
+          renderReadiness();
+          renderExports();
+        });
+
+        editorFormContainer.querySelectorAll("[data-tool-toggle]").forEach((chk) => {
+          chk.addEventListener("change", (e) => {
+            const toolId = e.target.getAttribute("data-tool-toggle");
+            if (e.target.checked) {
+              if (!agent.tools.includes(toolId)) agent.tools.push(toolId);
+            } else {
+              agent.tools = agent.tools.filter((t) => t !== toolId);
+            }
+            renderRoster();
+            renderTopology();
+            renderReadiness();
+            renderExports();
+          });
+        });
+      }
+
+      function renderExports() {
+        const presetTitle = (ECOSYSTEM_PRESETS[state.presetKey] && ECOSYSTEM_PRESETS[state.presetKey].name) || "Custom Multi-Agent Ecosystem";
+
+        // 1. Generate AGENTS.md
+        const agentsMdLines = [
+          `# AGENTS.md — ${presetTitle}`,
+          ``,
+          `This repository uses a structured **${state.agents.length}-agent pipeline** with explicit least-privilege MCP tool permissions and XML \`<handoff>\` contracts.`,
+          ``,
+          `## Agent Roster & Responsibilities`,
+          ``
+        ];
+
+        state.agents.forEach((a, idx) => {
+          const roleMeta = ROLE_META[a.role] || ROLE_META.specialist;
+          const modelMeta = MODEL_TIERS.find((m) => m.id === a.model) || MODEL_TIERS[1];
+          const targetAgent = state.agents.find((x) => x.id === a.handoffTo);
+          const nextName = a.handoffTo === "FINAL_OUTPUT" ? "Final Verified Output" : targetAgent ? targetAgent.name : "Unassigned";
+
+          agentsMdLines.push(`### ${idx + 1}. ${a.name} (\`${roleMeta.label}\`)`);
+          agentsMdLines.push(`- **Recommended Model:** ${modelMeta.label}`);
+          agentsMdLines.push(`- **Allowed MCP Tools:** ${a.tools.length ? a.tools.map((t) => `\`${t}\``).join(", ") : "_None (Pure Reasoning)_"}`);
+          agentsMdLines.push(`- **Handoff Target:** ${nextName}`);
+          agentsMdLines.push(`- **System Instructions:** ${a.instructions.trim()}`);
+          agentsMdLines.push(``);
+        });
+
+        agentsMdLines.push(`## Handoff Protocol`);
+        agentsMdLines.push(`Every agent must conclude its turn by emitting a structured \`<handoff>\` block containing \`summary\`, \`artifacts\`, and \`verification_status\` before passing control to the next agent.`);
+        agentsMdOutput.value = agentsMdLines.join("\n");
+
+        // 2. Generate XML Master Prompt
+        const xmlAgents = state.agents
+          .map((a, idx) => {
+            const roleMeta = ROLE_META[a.role] || ROLE_META.specialist;
+            const targetAgent = state.agents.find((x) => x.id === a.handoffTo);
+            const nextName = a.handoffTo === "FINAL_OUTPUT" ? "FINAL_OUTPUT" : targetAgent ? targetAgent.name : "UNASSIGNED";
+            return `  <agent step="${idx + 1}" id="${escapeXml(a.id)}" name="${escapeXml(a.name)}" role="${escapeXml(roleMeta.label)}" model_tier="${escapeXml(a.model)}">
+    <allowed_tools>${a.tools.length ? a.tools.join(", ") : "none"}</allowed_tools>
+    <handoff_to>${escapeXml(nextName)}</handoff_to>
+    <instructions>${escapeXml(a.instructions.trim())}</instructions>
+  </agent>`;
+          })
+          .join("\n");
+
+        xmlPromptOutput.value = `<agent_ecosystem name="${escapeXml(presetTitle)}">
+  <mission>${escapeXml(state.mission.trim() || "Execute user request through verified multi-agent pipeline.")}</mission>
+
+  <agents>
+${xmlAgents}
+  </agents>
+
+  <handoff_protocol>
+    Each agent executes strictly within its assigned role and allowed MCP tools. Upon completing its step, it must emit:
+    &lt;handoff from="AgentName" to="NextAgentName" status="PASS|REVISE"&gt;
+      &lt;summary&gt;Concise findings or work completed&lt;/summary&gt;
+      &lt;artifacts&gt;Files, queries, or verified claims produced&lt;/artifacts&gt;
+    &lt;/handoff&gt;
+  </handoff_protocol>
+
+  <guardrails>
+    1. Never invoke MCP tools outside an agent's &lt;allowed_tools&gt; list.
+    2. Critic / Verifier agents must reject incomplete or unverified work back to the Builder/Researcher before FINAL_OUTPUT.
+    3. Produce complete, runnable artifacts with zero placeholders.
+  </guardrails>
+</agent_ecosystem>`;
+
+        // 3. Generate .mcp.json
+        const enabledToolIds = new Set();
+        state.agents.forEach((a) => a.tools.forEach((t) => enabledToolIds.add(t)));
+
+        const mcpServers = {};
+        AVAILABLE_MCP_TOOLS.forEach((toolDef) => {
+          if (enabledToolIds.has(toolDef.id)) {
+            mcpServers[toolDef.id] = toolDef.config;
+          }
+        });
+
+        mcpJsonOutput.value = JSON.stringify({ mcpServers }, null, 2);
+      }
+
+      function renderAll() {
+        renderReadiness();
+        renderRoster();
+        renderTopology();
+        renderEditor();
+        renderExports();
+      }
+
+      /* ========================================================================
+         8. Live Multi-Agent Simulation Engine
+         ======================================================================== */
+      function renderIdleConsole() {
+        simConsole.innerHTML = `
+          <div style="color: var(--text-secondary);">
+            Ready to simulate <strong style="color: var(--text-primary);">${state.agents.length}-agent pipeline</strong>. Enter a mission prompt above and click <strong style="color: #6ee7b7;">▶ Run Simulation</strong> to watch step-by-step reasoning, MCP tool invocations, and XML <code>&lt;handoff&gt;</code> packets.
+          </div>
+        `;
+      }
+
+      function sleep(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+      }
+
+      async function runSimulation() {
+        if (state.isSimulating || state.agents.length === 0) return;
+
+        state.isSimulating = true;
+        state.mission = missionInput.value.trim() || "Execute multi-agent workflow";
+        renderExports();
+
+        headerSimBtn.disabled = true;
+        runSimBtn.disabled = true;
+        headerSimText.textContent = "Simulating...";
+        simConsole.innerHTML = "";
+
+        appendTraceHtml(`
+          <div class="trace-entry" style="border-left-color: var(--accent-primary);">
+            <div class="trace-head" style="color: var(--accent-primary);">▶ MISSION DISPATCHED</div>
+            <div style="color: var(--text-primary);">"${escapeHtml(state.mission)}"</div>
+          </div>
+        `);
+
+        state.simActiveConnectorIdx = -1;
+        renderTopology();
+        await sleep(550);
+
+        for (let i = 0; i < state.agents.length; i++) {
+          const agent = state.agents[i];
+          const roleMeta = ROLE_META[agent.role] || ROLE_META.specialist;
+          const nextAgent = state.agents[i + 1];
+          const nextName = nextAgent ? nextAgent.name : "FINAL_OUTPUT";
+
+          state.simActiveAgentId = agent.id;
+          state.simActiveConnectorIdx = null;
+          renderRoster();
+          renderTopology();
+
+          await sleep(650);
+
+          const toolLine =
+            agent.tools.length > 0
+              ? `<div class="trace-tool-call">⚡ MCP Tool Call: ${agent.tools.map((t) => `${t}.execute()`).join(" • ")}</div>`
+              : `<div style="color: var(--text-muted); font-size: 0.72rem;">🧠 Pure reasoning &amp; verification pass (no external tools invoked)</div>`;
+
+          const statusTag = agent.role === "critic" ? "VERIFIED_PASS" : "COMPLETE";
+
+          appendTraceHtml(`
+            <div class="trace-entry" style="border-left-color: ${roleMeta.color};">
+              <div class="trace-head">
+                <span class="role-badge ${roleMeta.badgeClass}">${roleMeta.label}</span>
+                <span style="color: var(--text-primary);">${escapeHtml(agent.name)}</span>
+                <span style="color: var(--text-muted); font-weight: 400;">[Step ${i + 1}/${state.agents.length}]</span>
+              </div>
+              <div style="color: var(--text-secondary);">${escapeHtml(summarizeAction(agent, state.mission))}</div>
+              ${toolLine}
+              <div class="trace-handoff">&lt;handoff from="${escapeHtml(agent.name)}" to="${escapeHtml(nextName)}" status="${statusTag}"&gt;
+  &lt;summary&gt;${escapeHtml(buildHandoffSummary(agent))}&lt;/summary&gt;
+&lt;/handoff&gt;</div>
+            </div>
+          `);
+
+          state.simActiveAgentId = null;
+          state.simActiveConnectorIdx = i;
+          renderRoster();
+          renderTopology();
+          await sleep(550);
+        }
+
+        state.simActiveConnectorIdx = null;
+        renderTopology();
+
+        appendTraceHtml(`
+          <div class="trace-entry" style="border-left-color: var(--status-good);">
+            <div class="trace-head" style="color: var(--status-good);">✓ ECOSYSTEM RUN COMPLETE</div>
+            <div style="color: #d1fae5;">All ${state.agents.length} agents executed within least-privilege tool boundaries and produced verified output.</div>
+          </div>
+        `);
+
+        state.isSimulating = false;
+        headerSimBtn.disabled = false;
+        runSimBtn.disabled = false;
+        headerSimText.textContent = "Simulate Ecosystem";
+      }
+
+      function summarizeAction(agent, mission) {
+        if (agent.role === "orchestrator") {
+          return `Decomposed mission "${mission.slice(0, 64)}${mission.length > 64 ? "..." : ""}" into bounded subtasks and acceptance gates.`;
+        }
+        if (agent.role === "researcher") {
+          return "Gathered repository context, external references, and technical constraints for downstream execution.";
+        }
+        if (agent.role === "builder") {
+          return "Synthesized complete, modular implementation artifacts adhering to strict schema and zero-placeholder rules.";
+        }
+        if (agent.role === "critic") {
+          return "Audited upstream artifacts for security flaws, edge cases, and requirement compliance — all checks passed.";
+        }
+        return "Applied domain-specific formatting, UX polish, and structured documentation.";
+      }
+
+      function buildHandoffSummary(agent) {
+        if (agent.role === "orchestrator") return "Execution plan & acceptance criteria locked.";
+        if (agent.role === "researcher") return "Context packet & verified constraints attached.";
+        if (agent.role === "builder") return "Complete implementation generated & syntax-verified.";
+        if (agent.role === "critic") return "0 critical defects found; approved for final delivery.";
+        return "Domain artifact formatted and ready.";
+      }
+
+      function appendTraceHtml(html) {
+        simConsole.insertAdjacentHTML("beforeend", html);
+        simConsole.scrollTop = simConsole.scrollHeight;
+      }
+
+      /* ========================================================================
+         9. Helpers (Clipboard, Download, Escape, Toast)
+         ======================================================================== */
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function escapeXml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+      }
+
+      function copyText(text, successMsg) {
+        try {
+          const temp = document.createElement("textarea");
+          temp.value = text;
+          temp.setAttribute("readonly", "");
+          temp.style.position = "fixed";
+          temp.style.opacity = "0";
+          document.body.appendChild(temp);
+          temp.select();
+          const ok = document.execCommand("copy");
+          document.body.removeChild(temp);
+          if (ok) {
+            showToast(successMsg);
+            return;
+          }
+        } catch (err) {
+          // Fallback below
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(successMsg));
+        }
+      }
+
+      function downloadFile(filename, content, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`Downloaded ${filename}`);
+      }
+
+      /* ========================================================================
+         10. Global Event Listeners
+         ======================================================================== */
+      // Readiness Popover Toggle
+      readinessBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isOpen = readinessPopover.classList.toggle("open");
+        readinessBtn.setAttribute("aria-expanded", String(isOpen));
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!readinessPopover.contains(e.target) && e.target !== readinessBtn) {
+          readinessPopover.classList.remove("open");
+          readinessBtn.setAttribute("aria-expanded", "false");
+        }
+      });
+
+      // Preset Dropdown
+      presetSelect.addEventListener("change", (e) => {
+        loadPreset(e.target.value);
+        showToast(`Loaded "${ECOSYSTEM_PRESETS[e.target.value].name}"`);
+      });
+
+      // Add Agent Button
+      addAgentBtn.addEventListener("click", () => {
+        const newId = `agent-${++uidCounter}`;
+        const prevAgent = state.agents[state.agents.length - 1];
+        if (prevAgent && prevAgent.handoffTo === "FINAL_OUTPUT") {
+          prevAgent.handoffTo = newId;
+        }
+        state.agents.push({
+          id: newId,
+          name: `Specialist Agent ${state.agents.length + 1}`,
+          role: "specialist",
+          model: "sonnet",
+          instructions: "Execute specialized domain subtask cleanly and emit a structured <handoff> block.",
+          tools: ["filesystem"],
+          handoffTo: "FINAL_OUTPUT"
+        });
+        state.selectedAgentId = newId;
+        renderAll();
+        showToast("Added new agent to ecosystem");
+      });
+
+      // Roster Actions (Select, Reorder, Duplicate, Delete)
+      rosterList.addEventListener("click", (e) => {
+        const actionBtn = e.target.closest("[data-action]");
+        if (actionBtn) {
+          e.stopPropagation();
+          const action = actionBtn.getAttribute("data-action");
+          const id = actionBtn.getAttribute("data-id");
+          const idx = state.agents.findIndex((a) => a.id === id);
+          if (idx === -1) return;
+
+          if (action === "move-up" && idx > 0) {
+            [state.agents[idx - 1], state.agents[idx]] = [state.agents[idx], state.agents[idx - 1]];
+          } else if (action === "move-down" && idx < state.agents.length - 1) {
+            [state.agents[idx + 1], state.agents[idx]] = [state.agents[idx], state.agents[idx + 1]];
+          } else if (action === "duplicate") {
+            const orig = state.agents[idx];
+            const copyId = `agent-${++uidCounter}`;
+            const clone = JSON.parse(JSON.stringify(orig));
+            clone.id = copyId;
+            clone.name = `${orig.name} (Copy)`;
+            state.agents.splice(idx + 1, 0, clone);
+            state.selectedAgentId = copyId;
+            showToast(`Duplicated "${orig.name}"`);
+          } else if (action === "delete" && state.agents.length > 1) {
+            const removed = state.agents.splice(idx, 1)[0];
+            if (state.selectedAgentId === removed.id) {
+              state.selectedAgentId = state.agents[0].id;
+            }
+            showToast(`Removed "${removed.name}"`);
+          }
+          renderAll();
+          return;
+        }
+
+        const card = e.target.closest("[data-select-agent]");
+        if (card) {
+          state.selectedAgentId = card.getAttribute("data-select-agent");
+          renderRoster();
+          renderTopology();
+          renderEditor();
+        }
+      });
+
+      // Topology Node Selection
+      pipelineTrack.addEventListener("click", (e) => {
+        const node = e.target.closest("[data-select-agent]");
+        if (!node) return;
+        state.selectedAgentId = node.getAttribute("data-select-agent");
+        renderRoster();
+        renderTopology();
+        renderEditor();
+      });
+
+      // Right Panel Tabs
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const tab = btn.getAttribute("data-tab");
+          state.activeTab = tab;
+          document.querySelectorAll(".tab-btn").forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle("active", active);
+            b.setAttribute("aria-selected", String(active));
+          });
+          document.querySelectorAll(".tab-pane").forEach((pane) => {
+            pane.classList.toggle("active", pane.id === `tab-${tab}`);
+          });
+        });
+      });
+
+      // Copy & Download Export Buttons
+      document.querySelectorAll("[data-copy-target]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const targetEl = document.getElementById(btn.getAttribute("data-copy-target"));
+          const msg = btn.getAttribute("data-copy-msg") || "Copied!";
+          if (targetEl) copyText(targetEl.value, msg);
+        });
+      });
+
+      document.getElementById("dlAgentsMdBtn").addEventListener("click", () => {
+        downloadFile("AGENTS.md", agentsMdOutput.value, "text/markdown;charset=utf-8");
+      });
+
+      document.getElementById("dlMcpJsonBtn").addEventListener("click", () => {
+        downloadFile(".mcp.json", mcpJsonOutput.value, "application/json;charset=utf-8");
+      });
+
+      // Simulation Controls
+      headerSimBtn.addEventListener("click", runSimulation);
+      runSimBtn.addEventListener("click", runSimulation);
+      clearConsoleBtn.addEventListener("click", renderIdleConsole);
+
+      missionInput.addEventListener("input", () => {
+        state.mission = missionInput.value;
+        renderExports();
+      });
+
+      // Initial Boot
+      loadPreset("fullstack");
+    })();
+  </script>
+</body>
+</html>
